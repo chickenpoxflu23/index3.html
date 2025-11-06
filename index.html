@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sarah's Secret Puzzle</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f7fafc;
+        }
+        .puzzle-container {
+            width: 90vmin;
+            height: 90vmin;
+            max-width: 500px;
+            max-height: 500px;
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            grid-template-rows: repeat(3, 1fr);
+            gap: 2px;
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 5px 10px -5px rgba(0, 0, 0, 0.04);
+            border-radius: 1.5rem;
+            overflow: hidden;
+            background-color: #1f2937;
+        }
+        .puzzle-tile {
+            background-size: 300% 300%;
+            background-position: var(--bg-pos-x) var(--bg-pos-y);
+            transition: transform 0.3s ease-out, box-shadow 0.1s;
+            cursor: pointer;
+            touch-action: manipulation;
+            transform-origin: center center;
+            border-radius: 0.25rem;
+            border: 2px solid #1f2937;
+        }
+        .puzzle-tile:active {
+            box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+    </style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-4 bg-gray-100">
+
+<div id="app-container" class="w-full max-w-xl bg-white p-6 md:p-8 rounded-3xl shadow-2xl text-center">
+    <h1 class="text-3xl md:text-4xl font-extrabold text-indigo-700 mb-2">Sarah's Secret Puzzle</h1>
+    <p class="text-gray-500 mb-6 md:mb-8">Enter the secret code to unlock the challenge!</p>
+
+    <div id="input-stage">
+        <h2 class="text-xl font-bold mb-4 text-gray-700">Step 1: Unlock and Set Up</h2>
+        <div class="space-y-4 mb-6 text-left">
+            <label class="block">
+                <span class="text-sm font-medium text-gray-700">Secret Code</span>
+                <input type="password" id="secret-code" class="mt-1 block w-full rounded-xl border-gray-300 shadow-sm p-3 focus:border-indigo-500 focus:ring focus:ring-indigo-200 focus:ring-opacity-50" placeholder="Enter the code">
+            </label>
+            <label class="block">
+                <span class="text-sm font-medium text-gray-700">Your Name</span>
+                <input type="text" id="recipient-name" class="mt-1 block w-full rounded-xl border-gray-300 shadow-sm p-3 focus:border-indigo-500 focus:ring focus:ring-indigo-200 focus:ring-opacity-50" placeholder="e.g., Sarah">
+            </label>
+            <label class="block">
+                <span class="text-sm font-medium text-gray-700">Your Email</span>
+                <input type="email" id="recipient-email" class="mt-1 block w-full rounded-xl border-gray-300 shadow-sm p-3 focus:border-indigo-500 focus:ring focus:ring-indigo-200 focus:ring-opacity-50" placeholder="your.email@example.com">
+            </label>
+        </div>
+        <button onclick="validateAndStart()" class="w-full py-3 px-6 bg-green-500 text-white font-semibold rounded-xl shadow-lg hover:bg-green-600 transition duration-200">Start The Puzzles</button>
+    </div>
+
+    <div id="game-stage" class="hidden">
+        <h2 id="puzzle-title" class="text-2xl font-bold text-indigo-600 mb-2">Puzzle 1 of 4 (3x3 Grid)</h2>
+        <p class="text-gray-500 mb-6">Click/tap the 9 tiles to rotate them and solve the picture!</p>
+        <div class="flex justify-center mb-8">
+            <div id="puzzle-view" class="puzzle-container"></div>
+        </div>
+        <button id="next-puzzle-button" onclick="nextPuzzle()" class="w-full py-3 px-6 bg-indigo-500 text-white font-semibold rounded-xl shadow-lg opacity-50 cursor-not-allowed" disabled>Next Puzzle</button>
+    </div>
+
+    <div id="final-stage" class="hidden p-8 bg-pink-50 rounded-2xl border-4 border-pink-400">
+        <h2 class="text-3xl font-extrabold text-pink-600 mb-6">You Solved Them All!</h2>
+        <p class="text-lg text-gray-700 mb-8">You've unlocked the final message.Well done, Ethan's Girlfriend</p>
+        <button id="To many more memories Together" onclick="sendProposalEmail()" class="inline-block py-4 px-8 bg-pink-500 text-white text-xl font-bold rounded-full shadow-2xl transform hover:scale-105 transition duration-300 ease-in-out">Send The Question</button>
+    </div>
+
+    <div id="notification-bar" class="fixed bottom-0 left-0 right-0 p-4 bg-red-500 text-white font-semibold hidden"></div>
+</div>
+
+<script>
+const SECRET_PASSWORD = "Tannedmalay";
+const PRELOADED_IMAGE_URLS = [
+ 'https://i.imgur.com/0pqzwyN.jpeg',
+        'https://i.imgur.com/QqfdiBg.jpeg', // Puzzle 2
+        'https://i.imgur.com/p5GZUkT.jpeg',  // Puzzle 3
+        'https://i.imgur.com/4pM5yVq.jpeg', // Puzzle 4 (last one)
+    ];
+
+const PHOTO_COUNT = PRELOADED_IMAGE_URLS.length;
+const GRID_SIZE = 3;
+const TILE_COUNT = GRID_SIZE * GRID_SIZE;
+
+let gameData = [];
+let currentPuzzleIndex = 0;
+let tileRotations = [];
+let recipientName = '';
+let recipientEmail = '';
+
+const inputStage = document.getElementById('input-stage');
+const gameStage = document.getElementById('game-stage');
+const finalStage = document.getElementById('final-stage');
+const puzzleView = document.getElementById('puzzle-view');
+const puzzleTitle = document.getElementById('puzzle-title');
+const nextButton = document.getElementById('next-puzzle-button');
+const notificationBar = document.getElementById('notification-bar');
+const nameInput = document.getElementById('recipient-name');
+const emailInput = document.getElementById('recipient-email');
+const passwordInput = document.getElementById('secret-code');
+const sendButton = document.getElementById('send-email-button');
+
+function showNotification(msg, bg = 'bg-red-500') {
+    notificationBar.textContent = msg;
+    notificationBar.className = `fixed bottom-0 left-0 right-0 p-4 text-white font-semibold transition-all duration-300 ${bg}`;
+    notificationBar.style.display = 'block';
+    setTimeout(() => notificationBar.style.display = 'none', 3000);
+}
+
+function initializeGameData() {
+    gameData = PRELOADED_IMAGE_URLS.map((url, i) => ({id: i, url, solved: false}));
+}
+
+function validateAndStart() {
+    const entered = passwordInput.value.trim().toUpperCase();
+    recipientName = nameInput.value.trim();
+    recipientEmail = emailInput.value.trim();
+
+    if (entered !== SECRET_PASSWORD.toUpperCase()) { showNotification('Incorrect code!'); return; }
+    if (!recipientName) { showNotification('Enter a name!'); return; }
+    if (!recipientEmail.includes('@')) { showNotification('Enter a valid email!'); return; }
+
+    recipientName = recipientName.charAt(0).toUpperCase() + recipientName.slice(1).toLowerCase();
+
+    inputStage.classList.add('hidden');
+    gameStage.classList.remove('hidden');
+    currentPuzzleIndex = 0;
+    loadPuzzle(currentPuzzleIndex);
+}
+
+function loadPuzzle(index) {
+    puzzleTitle.textContent = `Puzzle ${index+1} of ${PHOTO_COUNT}`;
+    const url = gameData[index].url;
+    tileRotations = Array(TILE_COUNT).fill(0).map(() => Math.floor(Math.random() * 4));
+    if (tileRotations.every(r => r===0)) tileRotations[0] = 1;
+
+    puzzleView.innerHTML = '';
+    const step = 100 / (GRID_SIZE - 1);
+
+    for (let i=0; i<TILE_COUNT; i++) {
+        const tile = document.createElement('div');
+        tile.className = 'puzzle-tile';
+        tile.dataset.tileId = i;
+        tile.onclick = () => rotateTile(i);
+        const col = i % GRID_SIZE, row = Math.floor(i/GRID_SIZE);
+        tile.style.backgroundImage = `url('${url}')`;
+        tile.style.setProperty('--bg-pos-x', `${col*step}%`);
+        tile.style.setProperty('--bg-pos-y', `${row*step}%`);
+        tile.style.transform = `rotate(${tileRotations[i]*90}deg)`;
+        puzzleView.appendChild(tile);
+    }
+
+    nextButton.disabled = true;
+    nextButton.classList.add('opacity-50','cursor-not-allowed');
+}
+
+function rotateTile(id) {
+    if (gameData[currentPuzzleIndex].solved) return;
+    tileRotations[id] = (tileRotations[id]+1)%4;
+    puzzleView.querySelector(`[data-tile-id="${id}"]`).style.transform = `rotate(${tileRotations[id]*90}deg)`;
+    checkPuzzleSolved();
+}
+
+function checkPuzzleSolved() {
+    if (tileRotations.every(r=>r===0) && !gameData[currentPuzzleIndex].solved) {
+        gameData[currentPuzzleIndex].solved = true;
+        showNotification(`Puzzle ${currentPuzzleIndex+1} solved!`, 'bg-green-500');
+        nextButton.disabled = false;
+        nextButton.classList.remove('opacity-50','cursor-not-allowed');
+    }
+}
+
+function nextPuzzle() {
+    if (!gameData[currentPuzzleIndex].solved) { showNotification('Solve the puzzle first!'); return; }
+    currentPuzzleIndex++;
+    if (currentPuzzleIndex < PHOTO_COUNT) loadPuzzle(currentPuzzleIndex);
+    else { gameStage.classList.add('hidden'); finalStage.classList.remove('hidden'); }
+}
+
+function sendProposalEmail() {
+    const question = `May I be your boyfriend ${recipientName}?`;
+    const mailto = `mailto:${recipientEmail}?subject=Special Question&body=${encodeURIComponent(question)}`;
+    window.location.href = mailto;
+    showNotification(`Email link generated for ${recipientName}!`, 'bg-pink-500');
+    sendButton.disabled = true;
+}
+
+initializeGameData();
+</script>
+
+</body>
+</html>
