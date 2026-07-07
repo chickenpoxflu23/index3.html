@@ -1,0 +1,16 @@
+{
+  "name": "sarahs-secret-puzzle",
+  "version": "1.0.0",
+  "description": "Sarah's Secret Puzzle game",
+  "private": true,
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "coverage": "vitest run --coverage"
+  },
+  "devDependencies": {
+    "@vitest/coverage-v8": "^2.1.9",
+    "jsdom": "^25.0.1",
+    "vitest": "^2.1.9"
+  }
+}
