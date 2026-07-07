@@ -40,6 +40,11 @@
             box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.1);
         }
     </style>
+    <style type="text/tailwindcss">
+        .input-field {
+            @apply mt-1 block w-full rounded-xl border-gray-300 shadow-sm p-3 focus:border-indigo-500 focus:ring focus:ring-indigo-200 focus:ring-opacity-50;
+        }
+    </style>
 </head>
 <body class="min-h-screen flex items-center justify-center p-4 bg-gray-100">
 
@@ -52,15 +57,15 @@
         <div class="space-y-4 mb-6 text-left">
             <label class="block">
                 <span class="text-sm font-medium text-gray-700">Secret Code</span>
-                <input type="password" id="secret-code" class="mt-1 block w-full rounded-xl border-gray-300 shadow-sm p-3 focus:border-indigo-500 focus:ring focus:ring-indigo-200 focus:ring-opacity-50" placeholder="Enter the code">
+                <input type="password" id="secret-code" class="input-field" placeholder="Enter the code">
             </label>
             <label class="block">
                 <span class="text-sm font-medium text-gray-700">Your Name</span>
-                <input type="text" id="recipient-name" class="mt-1 block w-full rounded-xl border-gray-300 shadow-sm p-3 focus:border-indigo-500 focus:ring focus:ring-indigo-200 focus:ring-opacity-50" placeholder="e.g., Sarah">
+                <input type="text" id="recipient-name" class="input-field" placeholder="e.g., Sarah">
             </label>
             <label class="block">
                 <span class="text-sm font-medium text-gray-700">Your Email</span>
-                <input type="email" id="recipient-email" class="mt-1 block w-full rounded-xl border-gray-300 shadow-sm p-3 focus:border-indigo-500 focus:ring focus:ring-indigo-200 focus:ring-opacity-50" placeholder="your.email@example.com">
+                <input type="email" id="recipient-email" class="input-field" placeholder="your.email@example.com">
             </label>
         </div>
         <button onclick="validateAndStart()" class="w-full py-3 px-6 bg-green-500 text-white font-semibold rounded-xl shadow-lg hover:bg-green-600 transition duration-200">Start The Puzzles</button>
@@ -115,11 +120,26 @@ const emailInput = document.getElementById('recipient-email');
 const passwordInput = document.getElementById('secret-code');
 const sendButton = document.getElementById('send-email-button');
 
+const DISABLED_BUTTON_CLASSES = ['opacity-50', 'cursor-not-allowed'];
+
 function showNotification(msg, bg = 'bg-red-500') {
     notificationBar.textContent = msg;
     notificationBar.className = `fixed bottom-0 left-0 right-0 p-4 text-white font-semibold transition-all duration-300 ${bg}`;
     notificationBar.style.display = 'block';
     setTimeout(() => notificationBar.style.display = 'none', 3000);
+}
+
+function rotationTransform(rotation) {
+    return `rotate(${rotation * 90}deg)`;
+}
+
+function areTilesAligned() {
+    return tileRotations.every(r => r === 0);
+}
+
+function setNextButtonEnabled(enabled) {
+    nextButton.disabled = !enabled;
+    DISABLED_BUTTON_CLASSES.forEach(cls => nextButton.classList.toggle(cls, !enabled));
 }
 
 function initializeGameData() {
@@ -147,7 +167,7 @@ function loadPuzzle(index) {
     puzzleTitle.textContent = `Puzzle ${index+1} of ${PHOTO_COUNT}`;
     const url = gameData[index].url;
     tileRotations = Array(TILE_COUNT).fill(0).map(() => Math.floor(Math.random() * 4));
-    if (tileRotations.every(r => r===0)) tileRotations[0] = 1;
+    if (areTilesAligned()) tileRotations[0] = 1;
 
     puzzleView.innerHTML = '';
     const step = 100 / (GRID_SIZE - 1);
@@ -161,27 +181,25 @@ function loadPuzzle(index) {
         tile.style.backgroundImage = `url('${url}')`;
         tile.style.setProperty('--bg-pos-x', `${col*step}%`);
         tile.style.setProperty('--bg-pos-y', `${row*step}%`);
-        tile.style.transform = `rotate(${tileRotations[i]*90}deg)`;
+        tile.style.transform = rotationTransform(tileRotations[i]);
         puzzleView.appendChild(tile);
     }
 
-    nextButton.disabled = true;
-    nextButton.classList.add('opacity-50','cursor-not-allowed');
+    setNextButtonEnabled(false);
 }
 
 function rotateTile(id) {
     if (gameData[currentPuzzleIndex].solved) return;
     tileRotations[id] = (tileRotations[id]+1)%4;
-    puzzleView.querySelector(`[data-tile-id="${id}"]`).style.transform = `rotate(${tileRotations[id]*90}deg)`;
+    puzzleView.querySelector(`[data-tile-id="${id}"]`).style.transform = rotationTransform(tileRotations[id]);
     checkPuzzleSolved();
 }
 
 function checkPuzzleSolved() {
-    if (tileRotations.every(r=>r===0) && !gameData[currentPuzzleIndex].solved) {
+    if (areTilesAligned() && !gameData[currentPuzzleIndex].solved) {
         gameData[currentPuzzleIndex].solved = true;
         showNotification(`Puzzle ${currentPuzzleIndex+1} solved!`, 'bg-green-500');
-        nextButton.disabled = false;
-        nextButton.classList.remove('opacity-50','cursor-not-allowed');
+        setNextButtonEnabled(true);
     }
 }
 
