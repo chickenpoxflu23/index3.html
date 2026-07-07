@@ -85,7 +85,16 @@
 </div>
 
 <script>
-const SECRET_PASSWORD = "Tannedmalay";
+// The access code is compared as a SHA-256 hash so the plaintext secret is
+// not embedded in the page source. Note: any client-side gate is bypassable
+// by a determined user; this is a light gate, not real authentication.
+const SECRET_PASSWORD_HASH = "5383da09d3cb616a5b2937a8e98575809ee8d06d11bb7d39da6402c2234c63a6";
+
+async function sha256Hex(text) {
+    const data = new TextEncoder().encode(text);
+    const digest = await crypto.subtle.digest('SHA-256', data);
+    return Array.from(new Uint8Array(digest)).map(b => b.toString(16).padStart(2, '0')).join('');
+}
 const PRELOADED_IMAGE_URLS = [
  'https://i.imgur.com/0pqzwyN.jpeg',
         'https://i.imgur.com/QqfdiBg.jpeg', // Puzzle 2
@@ -126,14 +135,17 @@ function initializeGameData() {
     gameData = PRELOADED_IMAGE_URLS.map((url, i) => ({id: i, url, solved: false}));
 }
 
-function validateAndStart() {
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+async function validateAndStart() {
     const entered = passwordInput.value.trim().toUpperCase();
     recipientName = nameInput.value.trim();
     recipientEmail = emailInput.value.trim();
 
-    if (entered !== SECRET_PASSWORD.toUpperCase()) { showNotification('Incorrect code!'); return; }
+    const enteredHash = await sha256Hex(entered);
+    if (enteredHash !== SECRET_PASSWORD_HASH) { showNotification('Incorrect code!'); return; }
     if (!recipientName) { showNotification('Enter a name!'); return; }
-    if (!recipientEmail.includes('@')) { showNotification('Enter a valid email!'); return; }
+    if (!EMAIL_REGEX.test(recipientEmail)) { showNotification('Enter a valid email!'); return; }
 
     recipientName = recipientName.charAt(0).toUpperCase() + recipientName.slice(1).toLowerCase();
 
@@ -194,7 +206,7 @@ function nextPuzzle() {
 
 function sendProposalEmail() {
     const question = `May I be your boyfriend ${recipientName}?`;
-    const mailto = `mailto:${recipientEmail}?subject=Special Question&body=${encodeURIComponent(question)}`;
+    const mailto = `mailto:${encodeURIComponent(recipientEmail)}?subject=${encodeURIComponent('Special Question')}&body=${encodeURIComponent(question)}`;
     window.location.href = mailto;
     showNotification(`Email link generated for ${recipientName}!`, 'bg-pink-500');
     sendButton.disabled = true;
