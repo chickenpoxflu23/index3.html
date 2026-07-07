@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Wanderlist — Travel Planner</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        .card-emoji { font-size: 3rem; line-height: 1; }
+        .fade-in { animation: fade 0.25s ease-out; }
+        @keyframes fade { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+    </style>
+</head>
+<body class="min-h-screen bg-slate-50 text-slate-800">
+
+<header class="bg-gradient-to-r from-sky-600 to-indigo-600 text-white shadow-lg">
+    <div class="max-w-5xl mx-auto px-4 py-6 flex items-center justify-between">
+        <div>
+            <h1 class="text-2xl md:text-3xl font-extrabold flex items-center gap-2">🌍 Wanderlist</h1>
+            <p class="text-sky-100 text-sm">Plan your next adventure — browse destinations and build your trip.</p>
+        </div>
+        <button onclick="scrollToTrip()" class="relative bg-white/15 hover:bg-white/25 transition rounded-xl px-4 py-2 font-semibold">
+            My Trip
+            <span id="trip-count" class="absolute -top-2 -right-2 bg-pink-500 text-white text-xs font-bold rounded-full w-6 h-6 flex items-center justify-center">0</span>
+        </button>
+    </div>
+</header>
+
+<main class="max-w-5xl mx-auto px-4 py-8 space-y-12">
+
+    <!-- Destination browser -->
+    <section>
+        <div class="flex flex-col sm:flex-row sm:items-center gap-3 mb-6">
+            <h2 class="text-xl font-bold flex-1">Explore destinations</h2>
+            <input id="search" oninput="renderDestinations()" type="text" placeholder="Search city, country, or vibe…"
+                class="w-full sm:w-72 rounded-xl border border-slate-300 shadow-sm p-3 focus:border-indigo-500 focus:ring focus:ring-indigo-200 focus:ring-opacity-50">
+        </div>
+        <div id="continent-filters" class="flex flex-wrap gap-2 mb-6"></div>
+        <div id="destination-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5"></div>
+        <p id="no-results" class="hidden text-center text-slate-400 py-10">No destinations match your search.</p>
+    </section>
+
+    <!-- Trip planner -->
+    <section id="trip-section" class="bg-white rounded-3xl shadow-xl p-6 md:p-8">
+        <h2 class="text-xl font-bold mb-1">🧳 My Trip</h2>
+        <p class="text-slate-500 text-sm mb-6">Your saved destinations. Set a budget for each and track the total.</p>
+
+        <div id="trip-empty" class="text-center text-slate-400 py-10">
+            Your trip is empty. Tap <span class="font-semibold text-indigo-600">+ Add to trip</span> on any destination above.
+        </div>
+
+        <div id="trip-list" class="space-y-4"></div>
+
+        <div id="trip-summary" class="hidden mt-6 pt-6 border-t border-slate-200 flex items-center justify-between">
+            <div>
+                <p class="text-sm text-slate-500">Estimated total budget</p>
+                <p id="trip-total" class="text-3xl font-extrabold text-indigo-600">$0</p>
+            </div>
+            <button onclick="clearTrip()" class="text-sm font-semibold text-red-500 hover:text-red-700 transition">Clear trip</button>
+        </div>
+    </section>
+</main>
+
+<div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 px-5 py-3 rounded-xl bg-slate-900 text-white font-semibold shadow-lg opacity-0 pointer-events-none transition-opacity duration-300"></div>
+
+<script>
+const DESTINATIONS = [
+    { id: 'tokyo',     name: 'Tokyo',        country: 'Japan',        continent: 'Asia',    emoji: '🗼', tags: 'food tech neon',       est: 2200 },
+    { id: 'paris',     name: 'Paris',        country: 'France',       continent: 'Europe',  emoji: '🗼', tags: 'romance art cafe',     est: 1800 },
+    { id: 'rome',      name: 'Rome',         country: 'Italy',        continent: 'Europe',  emoji: '🏛️', tags: 'history pasta ruins',   est: 1600 },
+    { id: 'bali',      name: 'Bali',         country: 'Indonesia',    continent: 'Asia',    emoji: '🏝️', tags: 'beach surf relax',     est: 1200 },
+    { id: 'nyc',       name: 'New York',     country: 'USA',          continent: 'Americas',emoji: '🗽', tags: 'city broadway food',   est: 2400 },
+    { id: 'capetown',  name: 'Cape Town',    country: 'South Africa', continent: 'Africa',  emoji: '🏔️', tags: 'mountain wine ocean',  est: 1700 },
+    { id: 'sydney',    name: 'Sydney',       country: 'Australia',    continent: 'Oceania', emoji: '🌊', tags: 'beach opera harbour',  est: 2600 },
+    { id: 'marrakech', name: 'Marrakech',    country: 'Morocco',      continent: 'Africa',  emoji: '🕌', tags: 'market desert spice',  est: 1100 },
+    { id: 'rio',       name: 'Rio de Janeiro',country: 'Brazil',      continent: 'Americas',emoji: '⛰️', tags: 'beach carnival samba', est: 1900 },
+    { id: 'reykjavik', name: 'Reykjavik',    country: 'Iceland',      continent: 'Europe',  emoji: '❄️', tags: 'aurora nature volcano',est: 2300 },
+    { id: 'bangkok',   name: 'Bangkok',      country: 'Thailand',     continent: 'Asia',    emoji: '🛺', tags: 'street food temple',   est: 950  },
+    { id: 'queenstown',name: 'Queenstown',   country: 'New Zealand',  continent: 'Oceania', emoji: '🏞️', tags: 'adventure lake ski',   est: 2500 },
+];
+
+const CONTINENTS = ['All', 'Africa', 'Americas', 'Asia', 'Europe', 'Oceania'];
+
+let activeContinent = 'All';
+let trip = loadTrip();
+
+// ---------- persistence ----------
+function loadTrip() {
+    try { return JSON.parse(localStorage.getItem('wanderlist-trip')) || []; }
+    catch { return []; }
+}
+function saveTrip() {
+    localStorage.setItem('wanderlist-trip', JSON.stringify(trip));
+}
+
+// ---------- rendering ----------
+function renderFilters() {
+    const wrap = document.getElementById('continent-filters');
+    wrap.innerHTML = '';
+    CONTINENTS.forEach(c => {
+        const btn = document.createElement('button');
+        const active = c === activeContinent;
+        btn.textContent = c;
+        btn.className = `px-4 py-1.5 rounded-full text-sm font-semibold transition ${active
+            ? 'bg-indigo-600 text-white shadow'
+            : 'bg-white text-slate-600 border border-slate-200 hover:border-indigo-300'}`;
+        btn.onclick = () => { activeContinent = c; renderFilters(); renderDestinations(); };
+        wrap.appendChild(btn);
+    });
+}
+
+function renderDestinations() {
+    const grid = document.getElementById('destination-grid');
+    const query = document.getElementById('search').value.trim().toLowerCase();
+    grid.innerHTML = '';
+
+    const matches = DESTINATIONS.filter(d => {
+        const inContinent = activeContinent === 'All' || d.continent === activeContinent;
+        const haystack = `${d.name} ${d.country} ${d.continent} ${d.tags}`.toLowerCase();
+        return inContinent && haystack.includes(query);
+    });
+
+    document.getElementById('no-results').classList.toggle('hidden', matches.length > 0);
+
+    matches.forEach(d => {
+        const added = trip.some(t => t.id === d.id);
+        const card = document.createElement('div');
+        card.className = 'fade-in bg-white rounded-2xl shadow-md hover:shadow-xl transition p-5 flex flex-col';
+        card.innerHTML = `
+            <div class="flex items-start justify-between">
+                <span class="card-emoji">${d.emoji}</span>
+                <span class="text-xs font-semibold text-slate-400 uppercase tracking-wide">${d.continent}</span>
+            </div>
+            <h3 class="mt-3 text-lg font-bold">${d.name}</h3>
+            <p class="text-slate-500 text-sm">${d.country}</p>
+            <p class="mt-2 text-sm text-slate-400 flex-1">${d.tags.split(' ').map(t => '#' + t).join(' ')}</p>
+            <div class="mt-4 flex items-center justify-between">
+                <span class="text-sm text-slate-500">est. <span class="font-semibold text-slate-700">$${d.est.toLocaleString()}</span></span>
+                <button data-id="${d.id}" class="add-btn px-3 py-1.5 rounded-lg text-sm font-semibold transition ${added
+                    ? 'bg-green-100 text-green-700'
+                    : 'bg-indigo-600 text-white hover:bg-indigo-700'}">
+                    ${added ? '✓ Added' : '+ Add to trip'}
+                </button>
+            </div>`;
+        card.querySelector('.add-btn').onclick = () => toggleDestination(d.id);
+        grid.appendChild(card);
+    });
+}
+
+function renderTrip() {
+    const list = document.getElementById('trip-list');
+    const empty = document.getElementById('trip-empty');
+    const summary = document.getElementById('trip-summary');
+    list.innerHTML = '';
+
+    document.getElementById('trip-count').textContent = trip.length;
+    empty.classList.toggle('hidden', trip.length > 0);
+    summary.classList.toggle('hidden', trip.length === 0);
+
+    let total = 0;
+    trip.forEach(item => {
+        const d = DESTINATIONS.find(x => x.id === item.id);
+        total += Number(item.budget) || 0;
+        const row = document.createElement('div');
+        row.className = 'fade-in flex flex-col sm:flex-row sm:items-center gap-3 bg-slate-50 rounded-2xl p-4';
+        row.innerHTML = `
+            <span class="card-emoji">${d.emoji}</span>
+            <div class="flex-1">
+                <h4 class="font-bold">${d.name}, <span class="font-normal text-slate-500">${d.country}</span></h4>
+                <input data-id="${item.id}" type="text" value="${item.notes ? item.notes.replace(/"/g, '&quot;') : ''}"
+                    placeholder="Add a note (e.g. dates, who's coming)…"
+                    class="notes-input mt-1 w-full bg-transparent text-sm text-slate-600 border-b border-slate-200 focus:outline-none focus:border-indigo-400 py-1">
+            </div>
+            <div class="flex items-center gap-2">
+                <span class="text-slate-400">$</span>
+                <input data-id="${item.id}" type="number" min="0" value="${item.budget}"
+                    class="budget-input w-24 rounded-lg border border-slate-300 p-2 text-sm focus:border-indigo-500 focus:ring focus:ring-indigo-200">
+            </div>
+            <button data-id="${item.id}" class="remove-btn text-red-400 hover:text-red-600 font-bold text-xl px-2" title="Remove">✕</button>`;
+        row.querySelector('.budget-input').oninput = (e) => updateField(item.id, 'budget', Number(e.target.value) || 0);
+        row.querySelector('.notes-input').oninput = (e) => updateField(item.id, 'notes', e.target.value);
+        row.querySelector('.remove-btn').onclick = () => toggleDestination(item.id);
+        list.appendChild(row);
+    });
+
+    document.getElementById('trip-total').textContent = '$' + total.toLocaleString();
+}
+
+// ---------- actions ----------
+function toggleDestination(id) {
+    const idx = trip.findIndex(t => t.id === id);
+    if (idx >= 0) {
+        trip.splice(idx, 1);
+        toast('Removed from trip');
+    } else {
+        const d = DESTINATIONS.find(x => x.id === id);
+        trip.push({ id, budget: d.est, notes: '' });
+        toast(`${d.name} added to your trip ✈️`);
+    }
+    saveTrip();
+    renderDestinations();
+    renderTrip();
+}
+
+function updateField(id, field, value) {
+    const item = trip.find(t => t.id === id);
+    if (!item) return;
+    item[field] = value;
+    saveTrip();
+    if (field === 'budget') {
+        let total = trip.reduce((s, t) => s + (Number(t.budget) || 0), 0);
+        document.getElementById('trip-total').textContent = '$' + total.toLocaleString();
+    }
+}
+
+function clearTrip() {
+    if (!confirm('Clear your whole trip?')) return;
+    trip = [];
+    saveTrip();
+    renderDestinations();
+    renderTrip();
+    toast('Trip cleared');
+}
+
+function scrollToTrip() {
+    document.getElementById('trip-section').scrollIntoView({ behavior: 'smooth' });
+}
+
+let toastTimer;
+function toast(msg) {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.style.opacity = '1';
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.style.opacity = '0', 2000);
+}
+
+// ---------- init ----------
+renderFilters();
+renderDestinations();
+renderTrip();
+</script>
+
+</body>
+</html>
