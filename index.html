@@ -78,7 +78,7 @@
     <div id="final-stage" class="hidden p-8 bg-pink-50 rounded-2xl border-4 border-pink-400">
         <h2 class="text-3xl font-extrabold text-pink-600 mb-6">You Solved Them All!</h2>
         <p class="text-lg text-gray-700 mb-8">You've unlocked the final message.Well done, Ethan's Girlfriend</p>
-        <button id="To many more memories Together" onclick="sendProposalEmail()" class="inline-block py-4 px-8 bg-pink-500 text-white text-xl font-bold rounded-full shadow-2xl transform hover:scale-105 transition duration-300 ease-in-out">Send The Question</button>
+        <button id="send-question-button" onclick="sendProposalEmail()" class="inline-block py-4 px-8 bg-pink-500 text-white text-xl font-bold rounded-full shadow-2xl transform hover:scale-105 transition duration-300 ease-in-out">Send The Question</button>
     </div>
 
     <div id="notification-bar" class="fixed bottom-0 left-0 right-0 p-4 bg-red-500 text-white font-semibold hidden"></div>
@@ -113,7 +113,7 @@ const notificationBar = document.getElementById('notification-bar');
 const nameInput = document.getElementById('recipient-name');
 const emailInput = document.getElementById('recipient-email');
 const passwordInput = document.getElementById('secret-code');
-const sendButton = document.getElementById('send-email-button');
+const sendButton = document.getElementById('send-question-button');
 
 function showNotification(msg, bg = 'bg-red-500') {
     notificationBar.textContent = msg;
@@ -144,13 +144,21 @@ function validateAndStart() {
 }
 
 function loadPuzzle(index) {
+    const puzzle = gameData[index];
+    if (!puzzle) {
+        showNotification('Could not load this puzzle. Please refresh and try again.');
+        return;
+    }
+
     puzzleTitle.textContent = `Puzzle ${index+1} of ${PHOTO_COUNT}`;
-    const url = gameData[index].url;
+    const url = puzzle.url;
     tileRotations = Array(TILE_COUNT).fill(0).map(() => Math.floor(Math.random() * 4));
     if (tileRotations.every(r => r===0)) tileRotations[0] = 1;
 
     puzzleView.innerHTML = '';
     const step = 100 / (GRID_SIZE - 1);
+
+    verifyImageLoads(url);
 
     for (let i=0; i<TILE_COUNT; i++) {
         const tile = document.createElement('div');
@@ -169,10 +177,19 @@ function loadPuzzle(index) {
     nextButton.classList.add('opacity-50','cursor-not-allowed');
 }
 
+function verifyImageLoads(url) {
+    const probe = new Image();
+    probe.onerror = () => showNotification(`Puzzle image failed to load. Check your connection and refresh.`);
+    probe.src = url;
+}
+
 function rotateTile(id) {
-    if (gameData[currentPuzzleIndex].solved) return;
+    const puzzle = gameData[currentPuzzleIndex];
+    if (!puzzle || puzzle.solved) return;
     tileRotations[id] = (tileRotations[id]+1)%4;
-    puzzleView.querySelector(`[data-tile-id="${id}"]`).style.transform = `rotate(${tileRotations[id]*90}deg)`;
+    const tile = puzzleView.querySelector(`[data-tile-id="${id}"]`);
+    if (!tile) return;
+    tile.style.transform = `rotate(${tileRotations[id]*90}deg)`;
     checkPuzzleSolved();
 }
 
@@ -186,18 +203,28 @@ function checkPuzzleSolved() {
 }
 
 function nextPuzzle() {
-    if (!gameData[currentPuzzleIndex].solved) { showNotification('Solve the puzzle first!'); return; }
+    if (!gameData[currentPuzzleIndex] || !gameData[currentPuzzleIndex].solved) { showNotification('Solve the puzzle first!'); return; }
     currentPuzzleIndex++;
     if (currentPuzzleIndex < PHOTO_COUNT) loadPuzzle(currentPuzzleIndex);
     else { gameStage.classList.add('hidden'); finalStage.classList.remove('hidden'); }
 }
 
 function sendProposalEmail() {
-    const question = `May I be your boyfriend ${recipientName}?`;
-    const mailto = `mailto:${recipientEmail}?subject=Special Question&body=${encodeURIComponent(question)}`;
-    window.location.href = mailto;
-    showNotification(`Email link generated for ${recipientName}!`, 'bg-pink-500');
-    sendButton.disabled = true;
+    if (!recipientEmail || !recipientEmail.includes('@')) {
+        showNotification('No valid email address is available to send to.');
+        return;
+    }
+
+    try {
+        const question = `May I be your boyfriend ${recipientName}?`;
+        const mailto = `mailto:${encodeURIComponent(recipientEmail)}?subject=${encodeURIComponent('Special Question')}&body=${encodeURIComponent(question)}`;
+        window.location.href = mailto;
+        showNotification(`Email link generated for ${recipientName}!`, 'bg-pink-500');
+        if (sendButton) sendButton.disabled = true;
+    } catch (err) {
+        console.error('Failed to open email client:', err);
+        showNotification('Could not open your email app. Please email manually.');
+    }
 }
 
 initializeGameData();
